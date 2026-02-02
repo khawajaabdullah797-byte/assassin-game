@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Assassin Arena Save System</title>
+<style>
+body{margin:0;background:#111;overflow:hidden;font-family:sans-serif}
+#viewport{width:100vw;height:100vh;overflow:hidden;position:relative}
+#arena{position:absolute;width:2000px;height:2000px;background:#1b1b1b}
+.player,.enemy,.checkpoint{position:absolute;width:50px;height:50px}
+.player{background:#4cff4c;border-radius:10px}
+.enemy{background:#ff3b3b;border-radius:10px}
+.checkpoint{background:#00ffff;opacity:.5}
+#ui{position:fixed;top:10px;left:10px;color:white;z-index:10}
+#healthBar{width:200px;height:20px;border:2px solid white}
+#health{height:100%;background:red}
+#controls{position:fixed;bottom:20px;left:50%;transform:translateX(-50%)}
+.btn{width:60px;height:60px;font-size:24px;margin:5px}
+</style>
+</head>
+
+<body>
+
+<div id="ui">
+  ❤️ Health
+  <div id="healthBar"><div id="health"></div></div>
+  💾 Auto Save Enabled
+</div>
+
+<div id="viewport">
+  <div id="arena">
+    <div id="player" class="player"></div>
+    <div class="checkpoint" style="left:500px;top:500px"></div>
+    <div class="checkpoint" style="left:1300px;top:1300px"></div>
+  </div>
+</div>
+
+<div id="controls">
+  <button class="btn" ontouchstart="move(0,-20)">⬆</button><br>
+  <button class="btn" ontouchstart="move(-20,0)">⬅</button>
+  <button class="btn" ontouchstart="attack()">⚔</button>
+  <button class="btn" ontouchstart="move(20,0)">➡</button><br>
+  <button class="btn" ontouchstart="move(0,20)">⬇</button>
+</div>
+
+<script>
+const arena=document.getElementById("arena")
+const player=document.getElementById("player")
+const healthDiv=document.getElementById("health")
+
+let px=100, py=100, health=100, score=0
+let checkpoint={x:100,y:100}
+
+/* ===== LOAD SAVE ===== */
+if(localStorage.save){
+  let s=JSON.parse(localStorage.save)
+  px=s.px; py=s.py; health=s.health
+  checkpoint=s.checkpoint; score=s.score
+}
+
+/* ===== SAVE FUNCTION ===== */
+function saveGame(){
+  localStorage.save=JSON.stringify({
+    px,py,health,checkpoint,score
+  })
+}
+
+/* ===== PLAYER ===== */
+function updatePlayer(){
+  player.style.left=px+"px"
+  player.style.top=py+"px"
+  arena.style.left=-px+innerWidth/2+"px"
+  arena.style.top=-py+innerHeight/2+"px"
+  healthDiv.style.width=health*2+"px"
+}
+
+/* ===== MOVE ===== */
+function move(dx,dy){
+  px+=dx; py+=dy
+  updatePlayer()
+  checkCheckpoint()
+  saveGame()
+}
+
+document.addEventListener("keydown",e=>{
+  if(e.key=="w")move(0,-20)
+  if(e.key=="s")move(0,20)
+  if(e.key=="a")move(-20,0)
+  if(e.key=="d")move(20,0)
+  if(e.key==" ")attack()
+})
+
+/* ===== ATTACK ===== */
+function attack(){
+  document.querySelectorAll(".enemy").forEach(e=>{
+    if(collide(player,e)){
+      e.remove()
+      score++
+      saveGame()
+    }
+  })
+}
+
+/* ===== ENEMIES ===== */
+function spawnEnemy(){
+  let e=document.createElement("div")
+  e.className="enemy"
+  e.style.left=Math.random()*1900+"px"
+  e.style.top=Math.random()*1900+"px"
+  arena.appendChild(e)
+
+  setInterval(()=>{
+    let dx=px-e.offsetLeft
+    let dy=py-e.offsetTop
+    let d=Math.sqrt(dx*dx+dy*dy)
+    e.style.left=e.offsetLeft+dx/d*1.5+"px"
+    e.style.top=e.offsetTop+dy/d*1.5+"px"
+    if(collide(player,e))damage()
+  },30)
+}
+
+/* ===== DAMAGE ===== */
+function damage(){
+  health--
+  updatePlayer()
+  if(health<=0){
+    px=checkpoint.x
+    py=checkpoint.y
+    health=100
+    saveGame()
+  }
+}
+
+/* ===== CHECKPOINT ===== */
+function checkCheckpoint(){
+  document.querySelectorAll(".checkpoint").forEach(c=>{
+    if(collide(player,c)){
+      checkpoint={x:px,y:py}
+      saveGame()
+    }
+  })
+}
+
+/* ===== COLLISION ===== */
+function collide(a,b){
+  let A=a.getBoundingClientRect()
+  let B=b.getBoundingClientRect()
+  return !(A.right<B.left||A.left>B.right||A.bottom<B.top||A.top>B.bottom)
+}
+
+/* ===== INIT ===== */
+updatePlayer()
+setInterval(spawnEnemy,1500)
+</script>
+
+</body>
+</html>
